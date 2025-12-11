@@ -15,9 +15,10 @@ class Database {
     // Nota: En macOS con Homebrew, PostgreSQL usa el usuario actual como superusuario
     private const DB_HOST = 'localhost';
     private const DB_NAME = 'gimnasio_db';
-    private const DB_USER = 'xavicrip';  // Usuario actual (cambiar si es necesario)
-    private const DB_PASS = '';           // Sin contraseña para usuario local
+    private const DB_USER = 'postgres';  // Usuario actual (cambiar si es necesario)
+    private const DB_PASS = 'password';           // Sin contraseña para usuario local
     private const DB_PORT = '5432';
+    /*abajo existe una linea para elegir el schema correcto */
     
     /**
      * Constructor privado para implementar patrón Singleton
@@ -31,6 +32,7 @@ class Database {
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false
             ]);
+            $this->connection->exec("SET search_path TO gimnasio_db;"); /* se debe cambiar para el squema correcto */
         } catch (PDOException $e) {
             die("Error de conexión al servidor de base de datos: " . $e->getMessage());
         }
@@ -68,5 +70,6 @@ class Database {
     public function __wakeup() {
         throw new Exception("Cannot unserialize singleton");
     }
+    
 }
 
