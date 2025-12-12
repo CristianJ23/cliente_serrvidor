@@ -1,74 +1,89 @@
 <?php
 /**
- * Modelo: Service
- * * Este modelo actúa como un cliente HTTP, comunicándose con un API RESTful
- * externo (el Backend) para gestionar la tabla 'services'.
+ * Modelo de Servicio
+ * 
+ * Este modelo representa la capa de acceso a datos para los servicios.
+ * Se ejecuta en el SERVIDOR y se comunica con la base de datos.
  */
 
+require_once __DIR__ . '/../config/database.php';
+
 class Service {
-    // URL base de tu API RESTful del Backend
-    private const API_BASE_URL = 'http://tu-servidor-backend.com/api/services'; 
+    private $db;
+
+    public function __construct() {
+        $database = Database::getInstance();
+        $this->db = $database->getConnection();
+    }
 
     /**
-     * Función genérica para hacer peticiones cURL a la API
-     * @param string $url URL completa de la API
-     * @param string $method Método HTTP (GET, POST, PUT, DELETE)
-     * @param array $data Datos a enviar (para POST/PUT)
-     * @return array|bool Datos decodificados de la respuesta JSON o false en error
+     * Obtiene todos los servicios desde la base de datos
+     * 
+     * @return array Lista de servicios
      */
-    private function callApi($url, $method = 'GET', $data = []) {
-        $ch = curl_init($url);
-        
-        // Configuración básica
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-        
-        // Configuración por método
-        if ($method === 'POST') {
-            curl_setopt($ch, CURLOPT_POST, 1);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-        } elseif ($method === 'PUT') {
-            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
-            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
-        } elseif ($method === 'DELETE') {
-            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
-        }
-
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode >= 200 && $httpCode < 300) {
-            return json_decode($response, true);
-        }
-        
-        // Manejo básico de errores de API
-        // error_log("Error API ({$method} {$url}): HTTP {$httpCode} - Respuesta: {$response}");
-        return false;
-    }
-
-    // OPERACIONES CRUD:
-    
     public function getAll() {
-        return $this->callApi(self::API_BASE_URL);
+        $stmt = $this->db->query("SELECT * FROM services ORDER BY name ASC");
+        return $stmt->fetchAll();
     }
 
+    /**
+     * Obtiene un servicio por ID
+     * 
+     * @param int $id ID del servicio
+     * @return array|false Datos del servicio o false si no existe
+     */
     public function getById($id) {
-        return $this->callApi(self::API_BASE_URL . '/' . $id);
+        $stmt = $this->db->prepare("SELECT * FROM services WHERE id = :id");
+        $stmt->execute(['id' => $id]);
+        return $stmt->fetch();
     }
 
+    /**
+     * Crea un nuevo servicio en la base de datos
+     * 
+     * @param array $data Datos del servicio
+     * @return int ID del servicio creado
+     */
     public function create($data) {
-        return $this->callApi(self::API_BASE_URL, 'POST', $data);
+        $sql = "INSERT INTO services (name, unit_price, description) 
+                VALUES (:name, :unit_price, :description)";
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute([
+            'name' => $data['name'],
+            'unit_price' => $data['unit_price'],
+            'description' => $data['description'] ?? null
+        ]);
+        return $this->db->lastInsertId();
     }
 
+    /**
+     * Actualiza un servicio existente
+     * 
+     * @param int $id ID del servicio
+     * @param array $data Datos actualizados
+     * @return bool True si se actualizó correctamente
+     */
     public function update($id, $data) {
-        return $this->callApi(self::API_BASE_URL . '/' . $id, 'PUT', $data);
+        $sql = "UPDATE services 
+                SET name = :name, unit_price = :unit_price, description = :description
+                WHERE id = :id";
+        $stmt = $this->db->prepare($sql);
+        return $stmt->execute([
+            'id' => $id,
+            'name' => $data['name'],
+            'unit_price' => $data['unit_price'],
+            'description' => $data['description'] ?? null
+        ]);
     }
 
+    /**
+     * Elimina un servicio de la base de datos
+     * 
+     * @param int $id ID del servicio
+     * @return bool True si se eliminó correctamente
+     */
     public function delete($id) {
-        return $this->callApi(self::API_BASE_URL . '/' . $id, 'DELETE');
+        $stmt = $this->db->prepare("DELETE FROM services WHERE id = :id");
+        return $stmt->execute(['id' => $id]);
     }
-
-    // Aquí ya no se necesita emailExists, si el API lo maneja, devolverá un error.
-    // El controlador manejará la validación de errores del API.
-}   
+}

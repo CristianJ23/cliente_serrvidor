@@ -1,93 +1,48 @@
 <?php
-/**
- * Punto de Entrada Principal - Router
- * 
- * Este archivo actúa como el SERVIDOR que recibe todas las peticiones HTTP del CLIENTE.
- * 
- * Flujo Cliente-Servidor:
- * 1. CLIENTE (navegador) → Envía petición HTTP a este archivo
- * 2. SERVIDOR (este archivo) → Interpreta la URL y delega al controlador apropiado
- * 3. CONTROLADOR → Procesa la petición, accede al MODELO
- * 4. MODELO → Consulta/actualiza la base de datos
- * 5. CONTROLADOR → Genera respuesta HTML usando la VISTA
- * 6. SERVIDOR → Envía respuesta HTML al CLIENTE
- * 7. CLIENTE → Renderiza la respuesta en el navegador
- */
-// =====================
-//     CORS
-// =====================
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
-header("Access-Control-Allow-Credentials: true");
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
-// Configuración de rutas base
-define('BASE_PATH', dirname(__DIR__));
-define('PUBLIC_PATH', __DIR__);
-
-// Autocarga de clases
-spl_autoload_register(function ($class) {
-    $paths = [
-        BASE_PATH . '/models/' . $class . '.php',
-        BASE_PATH . '/controllers/' . $class . '.php',
-        BASE_PATH . '/config/' . $class . '.php'
-    ];
-    
-    foreach ($paths as $path) {
-        if (file_exists($path)) {
-            require_once $path;
-            break;
-        }
-    }
-});
-
-// SERVIDOR: Obtiene parámetros de la petición HTTP del CLIENTE
-$controllerName = $_GET['controller'] ?? 'member';
-$action = $_GET['action'] ?? 'index';
-
-// SERVIDOR: Mapea nombres de controladores a clases
-$controllers = [
-    'member' => 'MemberController',
-    'class' => 'ClassController',
-    'payment' => 'PaymentController',
-        'instructor' => 'InstructorController',
-        'service' => 'ServiceController'    
+// Lista de controladores disponibles
+$controllersMap = [
+    'classes' => ['file' => '../controllers/ClassController.php', 'class' => 'ClassController'],
+    'services' => ['file' => '../controllers/ServiceController.php', 'class' => 'ServiceController'],
+    'instructors' => ['file' => '../controllers/InstructorController.php', 'class' => 'InstructorController'],
+    'members' => ['file' => '../controllers/MemberController.php', 'class' => 'MemberController'],
+    'payments' => ['file' => '../controllers/PaymentController.php', 'class' => 'PaymentController']
 ];
 
-// SERVIDOR: Valida que el controlador existe
-if (!isset($controllers[$controllerName])) {
-    die('Controlador no encontrado');
+// Parseamos la URI
+$uri = explode('/', trim($_SERVER['REQUEST_URI'], '/'));
+$resource = $uri[0] ?? null;
+$id = $uri[1] ?? null;
+
+// Verificamos que exista el controlador
+if (!isset($controllersMap[$resource])) {
+    http_response_code(404);
+    echo json_encode(["error" => "Resource not found"]);
+    exit;
 }
 
-$controllerClass = $controllers[$controllerName];
+// Cargamos el archivo del controlador
+require_once $controllersMap[$resource]['file'];
 
-// SERVIDOR: Valida que la clase del controlador existe
-if (!class_exists($controllerClass)) {
-    die('Clase del controlador no encontrada: ' . $controllerClass);
-}
+// Instanciamos la clase correcta
+$controllerClass = $controllersMap[$resource]['class'];
+$controller = new $controllerClass();
 
-// SERVIDOR: Crea instancia del controlador y ejecuta la acción
-try {
-    $controller = new $controllerClass();
-    
-    // SERVIDOR: Valida que el método existe
-    if (!method_exists($controller, $action)) {
-        die('Acción no encontrada: ' . $action);
+// Routing RESTful
+$method = $_SERVER['REQUEST_METHOD'];
+
+if ($method === 'GET') {
+    if ($id) {
+        $controller->show($id);
+    } else {
+        $controller->index();
     }
-    
-    // SERVIDOR: Ejecuta la acción del controlador
-    // La acción puede:
-    // - Acceder a modelos (base de datos)
-    // - Generar vistas (HTML para el CLIENTE)
-    // - Redirigir al CLIENTE a otra página
-    $controller->$action();
-    
-} catch (Exception $e) {
-    // SERVIDOR: Maneja errores y envía respuesta al CLIENTE
-    die('Error del servidor: ' . $e->getMessage());
+} elseif ($method === 'POST') {
+    $controller->store();
+} elseif ($method === 'PUT' && $id) {
+    $controller->update($id);
+} elseif ($method === 'DELETE' && $id) {
+    $controller->delete($id);
+} else {
+    http_response_code(400);
+    echo json_encode(["error" => "Invalid request"]);
 }
-
