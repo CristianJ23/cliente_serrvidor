@@ -1,22 +1,50 @@
 <?php
 /**
- * Vista: Lista de Miembros
- * 
- * CLIENTE: Esta vista se renderiza en el navegador del usuario.
- * Muestra los datos que el SERVIDOR envió después de procesar la petición.
+ * Vista: Lista de Miembros (Frontend con API remota)
  */
 
 require_once __DIR__ . '/../layouts/header.php';
+
+// URL base de la API
+$apiUrl = "https://c64c5a7da371.ngrok-free.app/members";
+
+// --------------------------------------
+// FUNCIÓN GET usando cURL
+// --------------------------------------
+function httpGet($url) {
+    $ch = curl_init($url);
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_SSL_VERIFYHOST => false
+    ]);
+
+    $response = curl_exec($ch);
+    $error    = curl_error($ch);
+    $code     = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+
+    return [$response, $code, $error];
+}
+
+// Solicitar lista de miembros
+list($response, $status, $error) = httpGet($apiUrl);
+
+$members = [];
+
+if ($status === 200 && $response) {
+    $members = json_decode($response, true);
+} else {
+    echo "<div class='alert alert-danger'>No se pudieron cargar los miembros. Error: $error</div>";
+}
 ?>
 
 <h2>Gestión de Miembros</h2>
 
-<!-- CLIENTE: Botón que envía petición GET al SERVIDOR -->
 <div class="actions">
-    <a href="/index.php?controller=member&action=create" class="btn btn-primary">➕ Nuevo Miembro</a>
+    <a href="/views/members/create.php" class="btn btn-primary">➕ Nuevo Miembro</a>
 </div>
 
-<!-- CLIENTE: Tabla que muestra datos recibidos del SERVIDOR -->
 <table class="table">
     <thead>
         <tr>
@@ -29,6 +57,7 @@ require_once __DIR__ . '/../layouts/header.php';
             <th>Acciones</th>
         </tr>
     </thead>
+
     <tbody>
         <?php if (empty($members)): ?>
             <tr>
@@ -37,22 +66,22 @@ require_once __DIR__ . '/../layouts/header.php';
         <?php else: ?>
             <?php foreach ($members as $member): ?>
                 <tr>
-                    <td><?php echo htmlspecialchars($member['id']); ?></td>
-                    <td><?php echo htmlspecialchars($member['name']); ?></td>
-                    <td><?php echo htmlspecialchars($member['email']); ?></td>
-                    <td><?php echo htmlspecialchars($member['phone'] ?? '-'); ?></td>
-                    <td><?php echo htmlspecialchars($member['registration_date']); ?></td>
+                    <td><?= htmlspecialchars($member['id']) ?></td>
+                    <td><?= htmlspecialchars($member['name']) ?></td>
+                    <td><?= htmlspecialchars($member['email']) ?></td>
+                    <td><?= htmlspecialchars($member['phone'] ?? '-') ?></td>
+                    <td><?= htmlspecialchars($member['registration_date']) ?></td>
+
                     <td>
-                        <span class="badge badge-<?php echo $member['status'] === 'active' ? 'success' : 'warning'; ?>">
-                            <?php echo htmlspecialchars($member['status']); ?>
+                        <span class="badge badge-<?= $member['status'] === 'active' ? 'success' : 'warning' ?>">
+                            <?= htmlspecialchars($member['status']) ?>
                         </span>
                     </td>
+
                     <td class="actions-cell">
-                        <!-- CLIENTE: Enlaces que envían peticiones al SERVIDOR -->
-                        <a href="/index.php?controller=member&action=edit&id=<?php echo $member['id']; ?>" class="btn btn-sm btn-secondary">Editar</a>
-                        <a href="/index.php?controller=member&action=delete&id=<?php echo $member['id']; ?>" 
-                           class="btn btn-sm btn-danger" 
-                           onclick="return confirm('¿Está seguro de eliminar este miembro?')">Eliminar</a>
+                        <a href="/views/members/edit.php?id=<?= $member['id'] ?>" 
+                           class="btn btn-sm btn-secondary">Editar</a>
+                        <!-- Eliminación deshabilitada temporalmente -->
                     </td>
                 </tr>
             <?php endforeach; ?>
@@ -61,4 +90,3 @@ require_once __DIR__ . '/../layouts/header.php';
 </table>
 
 <?php require_once __DIR__ . '/../layouts/footer.php'; ?>
-
