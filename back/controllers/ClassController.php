@@ -18,41 +18,41 @@ class ClassController {
     /**
      * Maneja la petición GET del CLIENTE para listar clases
      */
-    public function index() {
-        // SERVIDOR: Obtiene datos de la base de datos
-        $classes = $this->classModel->getAll();
+    // public function index() {
+    //     // SERVIDOR: Obtiene datos de la base de datos
+    //     $classes = $this->classModel->getAll();
         
-        // SERVIDOR: Genera respuesta HTML para el CLIENTE
-        require_once __DIR__ . '/../views/classes/index.php';
-    }
+    //     // SERVIDOR: Genera respuesta HTML para el CLIENTE
+    //     require_once __DIR__ . '/../views/classes/index.php';
+    // }
     
-    /**
-     * Maneja la petición GET del CLIENTE para mostrar formulario de creación
-     */
-    public function create() {
-        $errors = [];
-        require_once __DIR__ . '/../views/classes/create.php';
-    }
+    // /**
+    //  * Maneja la petición GET del CLIENTE para mostrar formulario de creación
+    //  */
+    // public function create() {
+    //     $errors = [];
+    //     require_once __DIR__ . '/../views/classes/create.php';
+    // }
     
-    /**
-     * Maneja la petición POST del CLIENTE para crear una nueva clase
-     */
-    public function store() {
-        // SERVIDOR: Valida datos recibidos del CLIENTE
-        $errors = $this->validate($_POST);
+    // /**
+    //  * Maneja la petición POST del CLIENTE para crear una nueva clase
+    //  */
+    // public function store() {
+    //     // SERVIDOR: Valida datos recibidos del CLIENTE
+    //     $errors = $this->validate($_POST);
         
-        if (empty($errors)) {
-            // SERVIDOR: Guarda en base de datos
-            $id = $this->classModel->create($_POST);
+    //     if (empty($errors)) {
+    //         // SERVIDOR: Guarda en base de datos
+    //         $id = $this->classModel->create($_POST);
             
-            // SERVIDOR: Redirige al CLIENTE
-            header('Location: /index.php?controller=class&action=index&success=created');
-            exit;
-        }
+    //         // SERVIDOR: Redirige al CLIENTE
+    //         header('Location: /index.php?controller=class&action=index&success=created');
+    //         exit;
+    //     }
         
-        // SERVIDOR: Devuelve formulario con errores al CLIENTE
-        require_once __DIR__ . '/../views/classes/create.php';
-    }
+    //     // SERVIDOR: Devuelve formulario con errores al CLIENTE
+    //     require_once __DIR__ . '/../views/classes/create.php';
+    // }
     
     /**
      * Maneja la petición GET del CLIENTE para mostrar formulario de edición
@@ -149,5 +149,53 @@ class ClassController {
         
         return $errors;
     }
+
+    private function getJsonInput() {
+    $json = file_get_contents('php://input');
+    $data = json_decode($json, true);
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        // Manejar error de JSON inválido si es necesario
+        http_response_code(400);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Invalid JSON input']);
+        exit;
+    }
+    return $data;
+}
+
+// Modificado: index() - SERVIDOR
+public function index() {
+    $classes = $this->classModel->getAll();
+    
+    header('Content-Type: application/json');
+    http_response_code(200); // OK
+    echo json_encode($classes);
+    exit;
+}
+
+// Modificado: store() - SERVIDOR
+public function store() {
+    // Usamos el cuerpo de la petición (JSON) en lugar de $_POST
+    $data = $this->getJsonInput(); 
+    
+    // Valida datos recibidos (ahora desde JSON)
+    $errors = $this->validate($data); 
+    
+    if (!empty($errors)) {
+        http_response_code(400); // Bad Request
+        header('Content-Type: application/json');
+        echo json_encode(['message' => 'Validation Failed', 'errors' => $errors]);
+        exit;
+    }
+    
+    // Guarda en base de datos
+    $id = $this->classModel->create($data);
+    $newClass = $this->classModel->getById($id);
+
+    http_response_code(201); // Created
+    header('Content-Type: application/json');
+    echo json_encode($newClass);
+    exit;
+}
 }
 

@@ -13,7 +13,18 @@
  * 6. SERVIDOR → Envía respuesta HTML al CLIENTE
  * 7. CLIENTE → Renderiza la respuesta en el navegador
  */
+// =====================
+//     CORS
+// =====================
+header("Access-Control-Allow-Origin: *");
+header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type, Authorization");
+header("Access-Control-Allow-Credentials: true");
 
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit();
+}
 // Configuración de rutas base
 define('BASE_PATH', dirname(__DIR__));
 define('PUBLIC_PATH', __DIR__);
@@ -43,7 +54,8 @@ $controllers = [
     'member' => 'MemberController',
     'class' => 'ClassController',
     'payment' => 'PaymentController',
-        'instructor' => 'InstructorController'
+        'instructor' => 'InstructorController',
+        'service' => 'ServiceController'    
 ];
 
 // SERVIDOR: Valida que el controlador existe
